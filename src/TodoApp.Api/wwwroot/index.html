@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quadro de Tarefas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@125,500..800&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #EDF0F4;
+    --surface: #FFFFFF;
+    --ink: #1C2733;
+    --ink-soft: #5A6B7C;
+    --line: #D4DBE3;
+    --accent: #2B5BD7;
+    --accent-soft: #E4EBFB;
+    --high: #E5484D;
+    --done: #2F9E6E;
+    --overdue: #C77800;
+    --radius: 10px;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: 'Inter', system-ui, sans-serif;
+    font-size: 14px;
+    min-height: 100vh;
+  }
+  .mono { font-family: 'IBM Plex Mono', monospace; }
+
+  /* ===== Header ===== */
+  header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--line);
+    padding: 20px 28px 0;
+  }
+  .brand {
+    font-family: 'Archivo', sans-serif;
+    font-variation-settings: 'wdth' 125;
+    font-weight: 750;
+    font-size: 26px;
+    letter-spacing: -0.01em;
+    text-transform: uppercase;
+  }
+  .brand span { color: var(--accent); }
+  .toolbar {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    align-items: center;
+    padding: 16px 0 20px;
+  }
+  input, select, textarea, button {
+    font-family: inherit;
+    font-size: 14px;
+    color: var(--ink);
+  }
+  .field {
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 10px 12px;
+    outline: none;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  .field:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  #new-title { flex: 1; min-width: 220px; }
+  .btn {
+    border: none;
+    border-radius: var(--radius);
+    padding: 10px 18px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform .1s, background .15s;
+  }
+  .btn:active { transform: scale(.97); }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover { background: #2450BE; }
+  .btn-ghost { background: transparent; color: var(--ink-soft); }
+  .btn-ghost:hover { background: var(--bg); }
+  #search { min-width: 200px; }
+
+  /* ===== Board ===== */
+  main {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 20px;
+    padding: 24px 28px 60px;
+    max-width: 1280px;
+    margin: 0 auto;
+  }
+  .col-tab {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 8px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-bottom: none;
+    border-radius: var(--radius) var(--radius) 0 0;
+    padding: 8px 14px 6px;
+    font-family: 'Archivo', sans-serif;
+    font-variation-settings: 'wdth' 125;
+    font-weight: 700;
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: .06em;
+  }
+  .col-tab .count {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+    color: var(--ink-soft);
+    font-weight: 500;
+  }
+  .col[data-status="Pending"]    .col-tab { border-top: 3px solid var(--ink-soft); }
+  .col[data-status="InProgress"] .col-tab { border-top: 3px solid var(--accent); }
+  .col[data-status="Done"]       .col-tab { border-top: 3px solid var(--done); }
+  .col-body {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 0 var(--radius) var(--radius) var(--radius);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 180px;
+  }
+  .empty {
+    color: var(--ink-soft);
+    font-size: 13px;
+    text-align: center;
+    padding: 28px 8px;
+  }
+
+  /* ===== Card ===== */
+  .card {
+    border: 1px solid var(--line);
+    border-left-width: 4px;
+    border-radius: 8px;
+    padding: 12px 12px 10px;
+    background: var(--surface);
+    animation: pop .18s ease;
+  }
+  @keyframes pop { from { opacity: 0; transform: translateY(4px); } }
+  .card[data-priority="Low"]    { border-left-color: var(--line); }
+  .card[data-priority="Medium"] { border-left-color: var(--accent); }
+  .card[data-priority="High"]   { border-left-color: var(--high); }
+  .card h3 { font-size: 14.5px; font-weight: 600; line-height: 1.35; }
+  .card.done h3 { text-decoration: line-through; color: var(--ink-soft); }
+  .card p { color: var(--ink-soft); font-size: 13px; margin-top: 4px; line-height: 1.45; }
+  .meta {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    margin-top: 8px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11.5px;
+    color: var(--ink-soft);
+  }
+  .meta .overdue { color: var(--overdue); font-weight: 500; }
+  .card-actions {
+    display: flex;
+    gap: 4px;
+    margin-top: 8px;
+    border-top: 1px dashed var(--line);
+    padding-top: 8px;
+  }
+  .icon-btn {
+    border: none;
+    background: transparent;
+    color: var(--ink-soft);
+    border-radius: 6px;
+    padding: 4px 8px;
+    cursor: pointer;
+    font-size: 13px;
+  }
+  .icon-btn:hover { background: var(--bg); color: var(--ink); }
+  .icon-btn.danger:hover { color: var(--high); }
+  .spacer { flex: 1; }
+
+  /* ===== Modal ===== */
+  dialog {
+    border: none;
+    border-radius: 14px;
+    padding: 24px;
+    width: min(440px, 92vw);
+    box-shadow: 0 20px 60px rgba(28,39,51,.25);
+  }
+  dialog::backdrop { background: rgba(28,39,51,.35); }
+  dialog h2 {
+    font-family: 'Archivo', sans-serif;
+    font-variation-settings: 'wdth' 125;
+    font-weight: 700;
+    font-size: 17px;
+    text-transform: uppercase;
+    margin-bottom: 16px;
+  }
+  .form-grid { display: flex; flex-direction: column; gap: 10px; }
+  .form-row { display: flex; gap: 10px; }
+  .form-row > * { flex: 1; }
+  label { font-size: 12px; font-weight: 600; color: var(--ink-soft); display: block; margin-bottom: 4px; }
+  textarea.field { resize: vertical; min-height: 70px; width: 100%; }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+
+  /* ===== Toast ===== */
+  #toast {
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%) translateY(80px);
+    background: var(--ink);
+    color: #fff;
+    padding: 10px 18px;
+    border-radius: 999px;
+    font-size: 13px;
+    opacity: 0;
+    transition: all .25s ease;
+    pointer-events: none;
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  @media (max-width: 860px) {
+    main { grid-template-columns: 1fr; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">Quadro de <span>Tarefas</span></div>
+  <div class="toolbar">
+    <input id="new-title" class="field" placeholder="Nova tarefa… (Enter para adicionar)" maxlength="200">
+    <select id="new-priority" class="field">
+      <option value="Low">Baixa</option>
+      <option value="Medium" selected>Média</option>
+      <option value="High">Alta</option>
+    </select>
+    <input id="new-due" type="date" class="field">
+    <button id="add-btn" class="btn btn-primary">Adicionar</button>
+    <span class="spacer"></span>
+    <input id="search" class="field" placeholder="Buscar…">
+  </div>
+</header>
+
+<main id="board">
+  <section class="col" data-status="Pending">
+    <div class="col-tab">Pendente <span class="count">0</span></div>
+    <div class="col-body"></div>
+  </section>
+  <section class="col" data-status="InProgress">
+    <div class="col-tab">Em andamento <span class="count">0</span></div>
+    <div class="col-body"></div>
+  </section>
+  <section class="col" data-status="Done">
+    <div class="col-tab">Concluída <span class="count">0</span></div>
+    <div class="col-body"></div>
+  </section>
+</main>
+
+<dialog id="edit-dialog">
+  <h2>Editar tarefa</h2>
+  <div class="form-grid">
+    <div>
+      <label for="edit-title">Título</label>
+      <input id="edit-title" class="field" style="width:100%" maxlength="200">
+    </div>
+    <div>
+      <label for="edit-desc">Descrição</label>
+      <textarea id="edit-desc" class="field" maxlength="2000"></textarea>
+    </div>
+    <div class="form-row">
+      <div>
+        <label for="edit-priority">Prioridade</label>
+        <select id="edit-priority" class="field" style="width:100%">
+          <option value="Low">Baixa</option>
+          <option value="Medium">Média</option>
+          <option value="High">Alta</option>
+        </select>
+      </div>
+      <div>
+        <label for="edit-due">Prazo</label>
+        <input id="edit-due" type="date" class="field" style="width:100%">
+      </div>
+    </div>
+  </div>
+  <div class="modal-actions">
+    <button class="btn btn-ghost" id="edit-cancel">Cancelar</button>
+    <button class="btn btn-primary" id="edit-save">Salvar alterações</button>
+  </div>
+</dialog>
+
+<div id="toast"></div>
+
+<script>
+const API = '/api/tasks';
+const STATUSES = ['Pending', 'InProgress', 'Done'];
+const NEXT = { Pending: 'InProgress', InProgress: 'Done' };
+const PREV = { InProgress: 'Pending', Done: 'InProgress' };
+const PRIORITY_LABEL = { Low: 'baixa', Medium: 'média', High: 'alta' };
+
+let editingId = null;
+let searchTimer = null;
+
+const $ = s => document.querySelector(s);
+
+function toast(msg) {
+  const el = $('#toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove('show'), 2200);
+}
+
+async function api(path = '', options = {}) {
+  const res = await fetch(API + path, {
+    headers: { 'Content-Type': 'application/json' },
+    ...options
+  });
+  if (res.status === 204) return null;
+  const body = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(body?.title || 'Erro ao comunicar com a API.');
+  return body;
+}
+
+function fmtDate(iso) {
+  if (!iso) return null;
+  return new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' });
+}
+
+function cardEl(t) {
+  const card = document.createElement('article');
+  card.className = 'card' + (t.status === 'Done' ? ' done' : '');
+  card.dataset.priority = t.priority;
+
+  const meta = [];
+  meta.push(`prio ${PRIORITY_LABEL[t.priority]}`);
+  if (t.dueDate) meta.push(t.isOverdue
+    ? `<span class="overdue">venceu ${fmtDate(t.dueDate)}</span>`
+    : `até ${fmtDate(t.dueDate)}`);
+
+  card.innerHTML = `
+    <h3></h3>
+    ${t.description ? '<p></p>' : ''}
+    <div class="meta">${meta.join(' · ')}</div>
+    <div class="card-actions">
+      ${PREV[t.status] ? `<button class="icon-btn" data-act="prev" title="Voltar status">←</button>` : ''}
+      ${NEXT[t.status] ? `<button class="icon-btn" data-act="next" title="Avançar status">→</button>` : ''}
+      <span class="spacer"></span>
+      <button class="icon-btn" data-act="edit" title="Editar">✎</button>
+      <button class="icon-btn danger" data-act="delete" title="Excluir">✕</button>
+    </div>`;
+
+  card.querySelector('h3').textContent = t.title;
+  if (t.description) card.querySelector('p').textContent = t.description;
+
+  card.addEventListener('click', async e => {
+    const act = e.target.dataset.act;
+    if (!act) return;
+    try {
+      if (act === 'next' || act === 'prev') {
+        const status = act === 'next' ? NEXT[t.status] : PREV[t.status];
+        await api(`/${t.id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) });
+        await load();
+      } else if (act === 'delete') {
+        if (!confirm(`Excluir "${t.title}"?`)) return;
+        await api(`/${t.id}`, { method: 'DELETE' });
+        toast('Tarefa excluída');
+        await load();
+      } else if (act === 'edit') {
+        openEdit(t);
+      }
+    } catch (err) { toast(err.message); }
+  });
+
+  return card;
+}
+
+async function load() {
+  const search = $('#search').value.trim();
+  const qs = new URLSearchParams({ pageSize: 100, sortBy: 'createdAt', desc: true });
+  if (search) qs.set('search', search);
+
+  const data = await api(`?${qs}`);
+  const byStatus = Object.fromEntries(STATUSES.map(s => [s, []]));
+  data.items.forEach(t => byStatus[t.status]?.push(t));
+
+  for (const status of STATUSES) {
+    const col = document.querySelector(`.col[data-status="${status}"]`);
+    const body = col.querySelector('.col-body');
+    col.querySelector('.count').textContent = byStatus[status].length;
+    body.innerHTML = '';
+    if (byStatus[status].length === 0) {
+      body.innerHTML = `<div class="empty">Nada por aqui. ${status === 'Pending' ? 'Adicione uma tarefa acima.' : ''}</div>`;
+    } else {
+      byStatus[status].forEach(t => body.appendChild(cardEl(t)));
+    }
+  }
+}
+
+async function addTask() {
+  const title = $('#new-title').value.trim();
+  if (!title) { $('#new-title').focus(); return; }
+  const due = $('#new-due').value;
+  try {
+    await api('', {
+      method: 'POST',
+      body: JSON.stringify({
+        title,
+        priority: $('#new-priority').value,
+        dueDate: due ? new Date(due + 'T12:00:00').toISOString() : null
+      })
+    });
+    $('#new-title').value = '';
+    $('#new-due').value = '';
+    toast('Tarefa criada');
+    await load();
+  } catch (err) { toast(err.message); }
+}
+
+function openEdit(t) {
+  editingId = t.id;
+  $('#edit-title').value = t.title;
+  $('#edit-desc').value = t.description || '';
+  $('#edit-priority').value = t.priority;
+  $('#edit-due').value = t.dueDate ? t.dueDate.substring(0, 10) : '';
+  $('#edit-dialog').showModal();
+}
+
+async function saveEdit() {
+  const title = $('#edit-title').value.trim();
+  if (!title) { $('#edit-title').focus(); return; }
+  const due = $('#edit-due').value;
+  try {
+    await api(`/${editingId}`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        title,
+        description: $('#edit-desc').value.trim() || null,
+        priority: $('#edit-priority').value,
+        dueDate: due ? new Date(due + 'T12:00:00').toISOString() : null
+      })
+    });
+    $('#edit-dialog').close();
+    toast('Alterações salvas');
+    await load();
+  } catch (err) { toast(err.message); }
+}
+
+$('#add-btn').addEventListener('click', addTask);
+$('#new-title').addEventListener('keydown', e => { if (e.key === 'Enter') addTask(); });
+$('#edit-save').addEventListener('click', saveEdit);
+$('#edit-cancel').addEventListener('click', () => $('#edit-dialog').close());
+$('#search').addEventListener('input', () => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(load, 300);
+});
+
+load().catch(err => toast(err.message));
+</script>
+</body>
+</html>
